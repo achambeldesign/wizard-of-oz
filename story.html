@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>The Wizard of Oz</title>
-    <!-- Favicon dark e light mode -->
-    <link rel="icon" href="img/light_default.PNG" type="image/x-icon">
-    <link rel="icon" href="img/dark.PNG" type="image/x-icon" media="(prefers-color-scheme: dark)"> 
-    <!-- Importmap -->
+    <!-- Favicon dark e light mode (são diferentes imagens)-->
+    <link rel="icon" href="img/light_default.PNG" type="image">
+    <link rel="icon" href="img/dark.PNG" type="image" media="(prefers-color-scheme: dark)"> 
+    <!-- Importmap (deixa o código mais limpo - cenas 3D)-->
     <script type="importmap">
         {
             "imports": {
@@ -19,9 +19,53 @@
     <!-- Css -->
     <link rel="stylesheet" href="css/style.css" />
     <!-- Javascript -->
-    <script type="module" src="js/dorothy_shoes.js"></script>
-    <script type="module" src="js/howtoexplore.js"></script> 
-    <script type="module" src="js/clouds.js"></script>
+    <script src="js/video-preloader.js"></script> <!-- Preloader for videos !vem primeiro q a historia_barras-->
+    <!-- Carregamento por tipo de ecrã (um único sítio decide o que cada ecrã descarrega): -->
+    <script type="module">
+        const guard = window.orientationGuard;
+        const isTablet = guard
+            ? guard.isTablet()
+            : window.matchMedia('(min-width: 768px) and (max-width: 1366px) and (pointer: coarse)').matches;
+        const noticeQuery = window.matchMedia(guard
+            ? guard.noticeQuery
+            : '(max-width: 767px), (max-height: 500px) and (pointer: coarse), ' +
+              '(min-width: 768px) and (max-width: 1366px) and (pointer: coarse) and (orientation: portrait)');
+
+        /* ---------- Pop-up "How to explore": só computador ---------- */
+        function removeExplorePopup() {
+            const video = document.getElementById('regras-video');
+            if (video) {
+                video.pause();
+                video.querySelectorAll('source').forEach((source) => source.remove());
+                video.removeAttribute('src');
+                video.load();   // aborta o download que o preload="auto" já pode ter começado
+                video.remove();
+            }
+            document.querySelector('.popup-overlay')?.remove();
+            document.getElementById('popup-ajuda')?.remove();
+        }
+
+        if (isTablet) {
+            removeExplorePopup();
+        } else {
+            import('./js/howtoexplore.js').catch((error) => console.error('How to explore:', error));
+        }
+
+        /* ---------- Nuvens: só nos ecrãs de aviso ---------- */
+        let cloudsRequested = false;
+
+        function loadCloudsOnNoticeScreen() {
+            if (cloudsRequested || !noticeQuery.matches) return;
+            cloudsRequested = true;
+            import('./js/clouds.js').catch((error) => console.error('Clouds:', error));
+        }
+
+        loadCloudsOnNoticeScreen();
+        noticeQuery.addEventListener('change', loadCloudsOnNoticeScreen);
+    </script>
+    <script src="js/dorothy_shoes.js"></script>
+    <!-- Tablet: só funciona na horizontal (aviso para rodar o dispositivo) -->
+    <script src="js/tablet-rodar.js"></script>
 </head>
 
 <body>
@@ -30,12 +74,31 @@
     <h1>Toto, I’ve a feeling we’re not on the right device anymore.</h1>
     <p>Please try on a computer or tablet.</p>
  </div>
-    
+
+<!------------------ Tablet aviso na vertical na vertical------------------>
+<div id="rotate-device" lang="en" role="alert">
+    <svg class="rotate-device__icon" viewBox="0 0 278 278" aria-hidden="true" focusable="false">
+        <g class="rotate-device__tablet">
+            <rect x="84" y="49" width="110" height="180" rx="16" />
+            <path d="M122 199h34" />
+        </g>
+    </svg>
+    <h1>Toto, I’ve a feeling we’re facing the wrong way.</h1>
+    <p>Please rotate your device to landscape mode.</p>
+</div>
+
+<!------------------ Nuvens background (só em mobile)------------------>
+<div class="nuvens" data-show-house="false" data-mobile-only></div>
+
+<!------------------ Loading entre as historias ------------------> 
+ <div id="story-loader" role="status" aria-label="Loading" aria-hidden="true">
+    <div class="story-loader__ring"></div>
+</div>
 <!--------------------------- História --------------------------->
 <div class="container-historia">
 
     <div class="historia" id="historia">
-        <!-- Bússula N, S, E. W-->
+        <!------------- Bússula N, S, E e W ------------->
         <div class="story-hud-grid">
             <div id="estado-atual" class="estado-atual" data-mode="default">
                 <div class="bussula" aria-hidden="true">
@@ -58,42 +121,81 @@
                 </div>
         </div>
 
-        <!-- Tijolos Amarelos - Yellow Brick Road (barras progressão) -->
+        <!------------- Tijolos Amarelos - Yellow Brick Road (barras progressão) ------------->
         <div class="barras" id="barras"></div>
 
-        <!-- Controlos N, S, E, W - solução para tablets -->
+        <!------------- Versão tablet (menu)------------->
         <div class="story-direction-controls" role="group" aria-label="Controlos da história">
-            <button class="story-direction-button" type="button" data-story-key="n" aria-label="Cena anterior">N</button>
-            <button class="story-direction-button" type="button" data-story-key="s" aria-label="Cena seguinte">S</button>
-            <button class="story-direction-button" type="button" data-story-key="e" aria-label="Filme">E</button>
-            <button class="story-direction-button" type="button" data-story-key="w" aria-label="Livro">W</button>
+            <button class="story-direction-button" type="button" data-story-key="w">
+              <!--  <svg class="story-key-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                     <image href="img/book.svg" x="0" y="0" width="24" height="24" />
+                </svg>-->
+                <span class="story-key-icon" aria-hidden="true"></span>
+                <span class="story-key-label">BOOK</span>
+            </button>     
+            <button class="story-direction-button" type="button" data-story-key="d">
+               <!-- <svg class="story-key-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                     <image href="img/default.svg" x="0" y="0" width="24" height="24" />
+                </svg>-->
+                <span class="story-key-icon" aria-hidden="true"></span>
+                <span class="story-key-label">DEFAULT</span>
+            </button> 
+            <button class="story-direction-button" type="button" data-story-key="e">
+               <!-- <svg class="story-key-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <image href="img/movie.svg" x="0" y="0" width="24" height="24" />
+                </svg>-->
+                <span class="story-key-icon" aria-hidden="true"></span>
+                <span class="story-key-label">MOVIE</span>
+            </button>
+            <button class="story-direction-button" type="button" data-story-key="s">
+               <!-- <svg class="story-key-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <image href="img/next.svg" x="0" y="0" width="24" height="24" />
+                </svg>-->
+                <span class="story-key-icon" aria-hidden="true"></span>
+                <span class="story-key-label">NEXT</span>
+            </button> 
+
+            <button class="story-direction-button" type="button" data-story-key="n">
+               <!-- <svg class="story-key-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <image href="img/previous.svg" x="0" y="0" width="24" height="24" />
+                </svg>-->
+                <span class="story-key-icon" aria-hidden="true"></span>
+                <span class="story-key-label">PREVIOUS</span>
+            </button>
         </div>
     </div>
 
-    <!------------------ Pop-up Instruções overlay ------------------>
+    <!------------------ Pop-up how to explore the story (so em pc)------------------>
     <div class="popup-overlay">
-        <div class="nuvens" data-cloud-background data-show-house="false" data-movement-direction="right" aria-hidden="true"></div>
-            <canvas class="instructions-canvas"></canvas>
-            <button class="popup-close" aria-label="Close pop-up" title="Close">
-                <svg viewBox="0 0 278 278" aria-hidden="true" focusable="false">
-                    <path d="M208.5 69.5L69.5 208.5M69.5 69.5L208.5 208.5" />
-                </svg>
-            </button>
-     </div>
+        <canvas class="instructions-canvas"></canvas>
+    </div>
+
+    <!------------------ Botão "?" (só pc) ------------------>
+    <button class="popup-ajuda" id="popup-ajuda" type="button" data-folha="aberta" aria-expanded="true" aria-label="How to explore the story" title="How to explore the story">
+        <svg viewBox="0 0 278 278" aria-hidden="true" focusable="false">
+            <path d="M96 104C96 79 115 62 139 62C163 62 182 79 182 102C182 121 170 130 157 139C145 147 139 155 139 172" />
+            <circle cx="139" cy="210" r="9" />
+        </svg>
+    </button>
+
+    <!------------------ Vídeo usado como textura da folha 3D------------------>
+    <video id="regras-video" class="regras-video" muted loop playsinline preload="auto" aria-hidden="true">
+        <source src="../video/explorestory/explorestory.mp4" type="video/mp4">
+    </video>
 
     <!------------------------------------------ Tijolo nº1 ------------------------------------------>
     <div class="historia-item active" id="item-0">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="./video/1/default.mp4" type="video/mp4">
+            <source src="../video/1/1_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="./video/1/1_livro.mp4" type="video/mp4">
+            <source src="../video/1/1_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="./video/1/1_filme.mp4" type="video/mp4">
+            <source src="../video/1/1_Filme.mp4" type="video/mp4">
         </video>
     </div>
 
@@ -101,145 +203,145 @@
     <div class="historia-item" id="item-1">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/2/2_Default.mp4" type="video/mp4">
+            <source src="../video/2/2_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/2/2_Livro.mp4" type="video/mp4">
+            <source src="../video/2/2_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/2/2_Filme.mp4" type="video/mp4">
+            <source src="../video/2/2_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº3 ------------------------------------------>
     <div class="historia-item" id="item-2">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/3/3_Default.mp4" type="video/mp4">
+            <source src="../video/3/3_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/3/3_Livro.mp4" type="video/mp4">
+            <source src="../video/3/3_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/3/3_Filme.mp4" type="video/mp4">
+            <source src="../video/3/3_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº4 ------------------------------------------>
     <div class="historia-item" id="item-3">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/4/4_Default.mp4" type="video/mp4">
+            <source src="../video/4/4_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/4/4_Livro.mp4" type="video/mp4">
+            <source src="../video/4/4_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/4/4_Filme.mp4" type="video/mp4">
+            <source src="../video/4/4_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº5 ------------------------------------------>
     <div class="historia-item" id="item-4">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/5/5_Default.mp4" type="video/mp4">
+            <source src="../video/5/5_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/5/5_Livro.mp4" type="video/mp4">
+            <source src="../video/5/5_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/5/5_Filme.mp4" type="video/mp4">
+            <source src="../video/5/5_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº6 ------------------------------------------>
     <div class="historia-item" id="item-5">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/6/6_Default.mp4" type="video/mp4">
+            <source src="../video/6/6_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/6/6_Livro.mp4" type="video/mp4">
+            <source src="../video/6/6_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/6/6_Filme.mp4" type="video/mp4">
+            <source src="../video/6/6_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº7 ------------------------------------------>
     <div class="historia-item" id="item-6">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/7/7_Default.mp4" type="video/mp4">
+            <source src="../video/7/7_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/7/7_Livro.mp4" type="video/mp4">
+            <source src="../video/7/7_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/7/7_Filme.mp4" type="video/mp4">
+            <source src="../video/7/7_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº8 ------------------------------------------>
     <div class="historia-item" id="item-7">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/8/8_Default.mp4" type="video/mp4">
+            <source src="../video/8/8_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/8/8_Livro.mp4" type="video/mp4">
+            <source src="../video/8/8_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/8/8_Filme.mp4" type="video/mp4">
+            <source src="../video/8/8_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº9 ------------------------------------------>
     <div class="historia-item" id="item-8">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/9/9_Default.mp4" type="video/mp4">
+            <source src="../video/9/9_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/9/9_Livro.mp4" type="video/mp4">
+            <source src="../video/9/9_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/9/9_Filme.mp4" type="video/mp4">
+            <source src="../video/9/9_Filme.mp4" type="video/mp4">
         </video>
     </div>
     <!------------------------------------------ Tijolo nº10 ------------------------------------------>
     <div class="historia-item" id="item-9">
         <!-- modo default -->
         <video class="video-default" playsinline preload="none">
-            <source src="video/10/10_Default.mp4" type="video/mp4">
+            <source src="../video/10/10_Default.mp4" type="video/mp4">
         </video>
         <!-- modo livro -->
         <video class="video-livro" playsinline preload="none">
-            <source src="video/10/10_Livro.mp4" type="video/mp4">
+            <source src="../video/10/10_Livro.mp4" type="video/mp4">
         </video>
         <!-- modo filme -->
         <video class="video-filme" playsinline preload="none">
-            <source src="video/10/10_Filme.mp4" type="video/mp4">
+            <source src="../video/10/10_Filme.mp4" type="video/mp4">
         </video>
     </div>
 
 
     <!------------------ Play/Pause e Replay  ------------------>
     <div id="play-pause-container" class="play-pause-overlay">
-        <svg id="botao-play" class="botao-play-pause" viewBox="0 0 278 278" role="img" aria-label="Play" title="Play">
+        <svg id="botao-play" class="botao-play-pause fade-out" viewBox="0 0 278 278" role="img" aria-label="Play" title="Play">
             <path d="M104.25 69.5L172.931 138.181C173.383 138.633 173.383 139.367 172.931 139.819L104.25 208.5" />
         </svg>
-        <svg id="botao-pause" class="botao-play-pause" viewBox="0 0 278 278" role="img" aria-label="Pause" title="Pause">
+        <svg id="botao-pause" class="botao-play-pause fade-out" viewBox="0 0 278 278" role="img" aria-label="Pause" title="Pause">
             <path d="M104.25 211.396L104.25 66.6041M162.167 211.396L162.167 66.6041" />
         </svg>
         <svg id="botao-try-again" class="botao-play-pause botao-try-again fade-out" viewBox="0 0 278 278" role="img" aria-label="Try again" title="Try again">
@@ -251,13 +353,12 @@
 
 <!------------------Sapatos Dorothy------------------>
   <video id="sapatosRuby" muted playsinline preload="auto">
-        <source src="video/Shoes/shoes.mov" type='video/mp4; codecs="hvc1"'>
-        <source src="video/Shoes/shoes.webm" type="video/webm">
+        <source src="../video/Shoes/shoes.mov" type='video/mp4; codecs="hvc1"'>
+        <source src="../video/Shoes/shoes.webm" type="video/webm">
     </video>
 </div>
 
 <!--javascript-->
-<script src="js/hist_barras.js"></script>
-
+<script src="js/yellowbrickroad.js"></script>
 </body>
 </html>

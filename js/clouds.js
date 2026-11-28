@@ -1,17 +1,27 @@
-/* ------------------ Nuvens (index e about) e Casa ------------------ */
+/* ------------------ Nuvens (index, about, story e credits) e Casa ------------------ */
 import * as THREE from 'three';
 
 //Variáveis globais  
 let camera, scene, renderer;
-const mobileUnavailableQuery = window.matchMedia(
-  '(max-width: 767px), (max-height: 500px) and (pointer: coarse)'
+let houseState = 'idle';   // 'idle' | 'loading' | 'loaded' | 'failed' (tem de estar antes do init())
+
+/* "Ecrã de aviso" = os dois estados em que o site mostra um aviso em vez da experiência:
+     · telemóvel           -> #versao-mobile
+     · tablet na vertical  -> #rotate-device
+   Em ambos vêem-se só as nuvens (sem a casa 3D e sem o loading da casa), igual em todas as páginas.
+   A query vem do orientation-guard.js (carregado no <head> de todas as páginas). O texto de reserva tem de ser
+   igual a window.orientationGuard.noticeQuery (e às media queries do style.css). */
+const noticeScreenQuery = window.matchMedia(
+  (window.orientationGuard && window.orientationGuard.noticeQuery) ||
+  '(max-width: 767px), (max-height: 500px) and (pointer: coarse), ' +
+  '(min-width: 768px) and (max-width: 1366px) and (pointer: coarse) and (orientation: portrait)'
 );
 const cloudBackground = document.querySelector('.nuvens[data-cloud-background]');
 const storyPopup = document.querySelector('.popup-overlay');
 function updateCloudBackgroundLocation() {
   if (!cloudBackground || !storyPopup) return;
 
-  const target = mobileUnavailableQuery.matches ? document.body : storyPopup;
+  const target = noticeScreenQuery.matches ? document.body : storyPopup;
   if (cloudBackground.parentElement !== target) {
     target.appendChild(cloudBackground);
   }
@@ -21,8 +31,18 @@ updateCloudBackgroundLocation();
 
 const container = cloudBackground
   || document.querySelector('.nuvens');
-// as direções são diferentes por causa das folhas uma vai para a dir e a outra esq
+// as direções são diferentes por causa das folhas uma vai para a dir (about) e a outra esq (pop up explore storyh)
 const cloudMovementDirection = container.dataset.movementDirection === 'right' ? 1 : -1;
+
+// data-mobile-only (story.html): as nuvens só desenham nos ecrãs de aviso (telemóvel e tablet na vertical).
+// (O nome do atributo mantém-se para não partir o seletor .nuvens[data-mobile-only] do style.css.)
+// Se a janela deixar de ser um ecrã de aviso (ex.: tablet rodado para horizontal), o loop pára e o canvas é limpo
+// (sem WebGL a correr, nem nuvens congeladas, por trás dos vídeos da história); volta a arrancar se voltar a ser.
+const cloudsMobileOnly = container.hasAttribute('data-mobile-only');
+const wantsHouse = container.dataset.showHouse !== 'false';
+function cloudsShouldRun() {
+  return !document.hidden && (!cloudsMobileOnly || noticeScreenQuery.matches);
+}
 
 
 //Cloud shader (parametros para o shader das nuvens)
@@ -197,7 +217,9 @@ function init() {
 
   window.addEventListener('resize', onResize);
   document.addEventListener('visibilitychange', onVisibilityChange);
-  mobileUnavailableQuery.addEventListener('change', updateCloudBackgroundLocation);
+  noticeScreenQuery.addEventListener('change', updateCloudBackgroundLocation);
+  noticeScreenQuery.addEventListener('change', startAnimation);
+  noticeScreenQuery.addEventListener('change', syncHouseWithScreen);
 
   const texLoader = new THREE.TextureLoader();
   texLoader.load(
@@ -209,9 +231,18 @@ function init() {
     undefined,
     (error) => console.error('Error:', error)
   );
-  if (container.dataset.showHouse !== 'false' && !mobileUnavailableQuery.matches) {
+  if (wantsHouse && !noticeScreenQuery.matches) {
     loadHouse();
   }
+}
+
+// A página abriu num ecrã de aviso (ex.: tablet na vertical) e depois passou a ecrã normal (tablet rodado):
+// só nessa altura se carrega a casa. No sentido inverso, a casa apenas se esconde (já carregada, fica pronta para voltar).
+function syncHouseWithScreen() {
+  if (!wantsHouse) return;
+  const notice = noticeScreenQuery.matches;
+  if (houseModel) houseModel.visible = !notice;
+  if (!notice && houseState === 'idle') loadHouse();
 }
 
 // Constantes para a animação das nuvens
@@ -295,6 +326,9 @@ window.addEventListener('mousemove', (e) => {
 });
 
 async function loadHouse() {
+  if (houseState === 'loading' || houseState === 'loaded') return;   // o botão "Try again" só repete se falhou
+  houseState = 'loading';
+
   if (loadingScreen) {
     document.body.setAttribute('aria-busy', 'true');
     loadingMessage.textContent = 'Not in Kansas anymore...';
@@ -318,6 +352,7 @@ async function loadHouse() {
     KTX2Loader = ktx2Module.KTX2Loader;
   } catch (error) {
     console.error('Failed to load 3D model loaders:', error);
+    houseState = 'failed';
     if (loadingScreen) {
       document.body.setAttribute('aria-busy', 'false');
       loadingMessage.textContent = 'Check your connection and try again.';
@@ -337,7 +372,7 @@ async function loadHouse() {
   gltfLoader.setKTX2Loader(ktx2Loader); // Addon texturas usadas no blender
 
   gltfLoader.load(
-    './model/housedorothy.glb',
+    './model/house_dorothy.glb',
     (gltf) => {
       ktx2Loader.dispose();
       houseModel = gltf.scene;
@@ -363,7 +398,7 @@ async function loadHouse() {
 
       houseModel.position.z = 750;
       houseModel.position.y = 30;
-      houseModel.visible = !mobileUnavailableQuery.matches;
+      houseModel.visible = !noticeScreenQuery.matches;
 
       scene.add(houseModel);
 
@@ -371,6 +406,7 @@ async function loadHouse() {
       gltf.animations.forEach((clip) => mixer.clipAction(clip).play());
 
       modelLoaded = true;
+      houseState = 'loaded';
       startAnimation();
       if (loadingScreen) {
         document.body.setAttribute('aria-busy', 'false');
@@ -403,6 +439,7 @@ async function loadHouse() {
     (err) => {
       ktx2Loader.dispose();
       console.error('Error:', err);
+      houseState = 'failed';
       if (loadingScreen) {
         document.body.setAttribute('aria-busy', 'false');
         loadingMessage.textContent = 'Check your connection and try again.';
@@ -424,11 +461,11 @@ function onResize() {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   if (houseModel) {
-    houseModel.visible = !mobileUnavailableQuery.matches;
+    houseModel.visible = !noticeScreenQuery.matches;
   }
   cloudLayers.forEach(updateCloudTiles);
 }
-
+/*----------------- Tablet touch drag -----------------*/
 function setupHouseTouchDrag(canvas) {
   canvas.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || !modelLoaded) return;
@@ -451,6 +488,7 @@ function setupHouseTouchDrag(canvas) {
     };
   });
 
+  // Atualiza a posição do modelo da casa com base no movimento do toque
   canvas.addEventListener('pointermove', (event) => {
     if (!houseTouchDrag || event.pointerId !== houseTouchDrag.pointerId) return;
 
@@ -485,11 +523,11 @@ let animationStarted = false;
 let animationFrameId = null;
 let shadowUpdateElapsed = 0.1;
 function startAnimation() {
-  if (animationStarted || document.hidden) return;
+  if (animationStarted || !cloudsShouldRun()) return;
   animationStarted = true;
   animate();
 }
-
+// Função para pausar a animação quando a aba do navegador não está visível
 function onVisibilityChange() {
   if (document.hidden) {
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
@@ -499,7 +537,7 @@ function onVisibilityChange() {
     startAnimation();
   }
 }
-
+// Calcula o limite de wrap para cada camada de nuvens com base na posição da câmera e no tamanho da tela
 function getCloudWrapLimit(layer) {
   const viewDepth = Math.max(camera.near, camera.position.z - layer.maxZ);
   const halfViewWidth = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
@@ -528,11 +566,13 @@ function updateCloudTiles(layer) {
     mesh.position.x = (index - (tileCount - 1) / 2) * tileWidth;
   });
 }
-
+// Animação principal, atualiza a posição das nuvens e do modelo da casa com base no tempo decorrido e na posição do mouse
 function animate() {
   animationFrameId = null;
-  if (document.hidden) {
+  if (!cloudsShouldRun()) {
     animationStarted = false;
+    // Deixou de ser ecrã de aviso (e o separador está visível): deixa o canvas transparente em vez de congelado
+    if (cloudsMobileOnly && !document.hidden) renderer.clear();
     return;
   }
 

@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'addons/loaders/GLTFLoader.js';
 
-// ---------- Configuração base ----------
-const canvas = document.getElementById('folha');
 
+const canvas = document.getElementById('folha'); // id da folha do html
+
+/* ----------------- Configurações do Renderer ----------------- */
 const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha: true,
@@ -13,28 +14,26 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-
-// Configurações de cor e sombras
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(// Camera: perspectiva com FOV de 45 graus, proporção da janela, plano próximo e plano distante
     45,
     window.innerWidth / window.innerHeight,
     0.1,
     1000
 );
 
-camera.position.set(0, 0, 1);
+camera.position.set(0, 0, 1);// Posição da câmera: ligeiramente acima e à frente do centro da cena, olhar para o centro
 camera.lookAt(0, 0, 0);
 
-// ---------- Luzes ----------
-const ambient = new THREE.AmbientLight(0xD2B6A5, 0.8); // ligeiramente mais alta para compensar a luz removida
+// Luzes 
+const ambient = new THREE.AmbientLight(0xD2B6A5, 0.8); // ligeiramente mais alta 
 scene.add(ambient);
 
 // Key light: mais alta e inclinada, a apontar para a parte superior do modelo
@@ -57,7 +56,7 @@ fillLight.target.position.set(0, 0.4, 0);
 scene.add(fillLight.target);
 scene.add(fillLight);
 
-// Rim light mantém-se
+
 const rimLight = new THREE.DirectionalLight(0xF2C7A5, 0.1);
 rimLight.position.set(0, 10, -10);
 scene.add(rimLight);
@@ -66,9 +65,9 @@ const centerLight = new THREE.SpotLight(0xF2D2BC, 0.6);
 centerLight.position.set(0.677411, 1.5, 6); // x igual ao folhaGroup, à frente e ligeiramente acima
 centerLight.target.position.set(0.677411, 0.2, 0); // ligeiramente acima do centro, longe da base
 scene.add(centerLight.target);
-centerLight.angle = 0.28;      // abertura do cone
-centerLight.penumbra = 1;      // bordas totalmente difusas
-centerLight.decay = 0;         // sem queda por distância, mais fácil de controlar
+centerLight.angle = 0.28;// abertura do cone
+centerLight.penumbra = 1;// bordas totalmente difusas
+centerLight.decay = 0;// sem queda por distância, mais fácil de controlar
 centerLight.distance = 0;
 centerLight.castShadow = false;
 scene.add(centerLight);
@@ -80,25 +79,30 @@ const folhaGroup = new THREE.Group();
 scene.add(folhaGroup);
 
 // Ajuste de posição
-folhaGroup.position.x = 0.677411;//posição inicial retirada do blender (set origin to geometry)
+folhaGroup.position.x = 0.8; //primeira posição inicial retirada do blender (set origin to geometry)0.677411
 
 let folha;
 let animTerminou = false;
 
-// Variáveis do efeito "pop"
+// Variáveis para o efeito "pop" aumentar quando a folha estabiliza
 let popAnim = false;
 let popTime = 0;
+//escala da folha (1 era como estava no blender, 1.3 é a escala inicial que se vê no ecrã)
+const BASE_SCALE = 1.2;
 
-const BASE_SCALE = 1.25;
-
-// ---------- Controlo de Rato e Raycasting ----------
+/* ----------------- Controlo do Rato e Raycasting ----------------- */
+//raycasting serve para detetar a posição do rato e a interseção com o modelo 3d da folha, para criar o efeito de inclinação
 const mouse = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 let mouseNeedsRaycast = true;
 let touchPointerId = null;
 
-const targetRotation = { x: 0, y: 0 };
-const currentRotation = { x: 0, y: 0 };
+const targetRotation = {
+     x: 0, y: 0 
+    };
+const currentRotation = {
+     x: 0, y: 0 
+    };
 
 window.addEventListener('mousemove', (event) => {
     mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
@@ -121,7 +125,7 @@ function onTouchPointerDown(event) {
     canvas.setPointerCapture(event.pointerId);
     mouseNeedsRaycast = true;
 }
-
+// Função para atualizar a posição do toque
 function onTouchPointerMove(event) {
     if (event.pointerType !== 'touch' || event.pointerId !== touchPointerId) return;
 
@@ -132,7 +136,7 @@ function onTouchPointerMove(event) {
     );
     mouseNeedsRaycast = true;
 }
-
+/* ----------------- Funções para Controlo de Toque ----------------- */
 function stopTouchDrag(event) {
     if (event.pointerId !== touchPointerId) return;
 
@@ -141,21 +145,20 @@ function stopTouchDrag(event) {
         canvas.releasePointerCapture(event.pointerId);
     }
 }
-
+// Adiciona os event listeners para toque
 canvas.addEventListener('pointerdown', onTouchPointerDown);
 canvas.addEventListener('pointermove', onTouchPointerMove);
 canvas.addEventListener('pointerup', stopTouchDrag);
 canvas.addEventListener('pointercancel', stopTouchDrag);
-// ---------- Carregar o modelo ----------
+/* ----------------- Carrega o modelo ----------------- */
 const loader = new GLTFLoader();
 
 loader.load(
-    './model/about.glb',
+    './model/folha-about.glb', //caminho do modelo da folha .glb  (modelo do blender)
 
     (gltf) => {
 
         folha = gltf.scene;
-
         folha.traverse((node) => {
 
             if (node.isMesh) {
@@ -170,17 +173,13 @@ loader.load(
         const center = box.getCenter(new THREE.Vector3());
 
         folha.position.sub(center);
-
-        //Escala inicial
-        folha.scale.setScalar(BASE_SCALE);
-
+        folha.scale.setScalar(BASE_SCALE);//Escala 1.3
         folhaGroup.add(folha);
 
-        //Animação
+        /* ----------- Animação ----------- */
         if (gltf.animations && gltf.animations.length > 0) {
 
             mixer = new THREE.AnimationMixer(folha);
-
             const action = mixer.clipAction(gltf.animations[0]);
 
             action.setLoop(THREE.LoopOnce);
@@ -266,42 +265,47 @@ function animate() {
 
     }
 
-    // ---------- Interação por Hover  ----------
+    /*------------------ Interação do Hover ------------------*/
     if (folha && animTerminou) {
+        //só faz raycast se o rato se moveu ou se o touch se moveu (desktop e tablet)
         if (mouseNeedsRaycast) {
+            // Lança um "laser/raios matemáticos" invisível da câmara na direção das coordenadas do rato no ecrã
+            //detetar objetos num espaço virtual 3D, como a folha, e calcular a interseção com o rato
             raycaster.setFromCamera(mouse, camera);
             const intersects = raycaster.intersectObject(folha, true);
 
             if (intersects.length > 0) {
-                const hit = intersects[0];
-                const localPoint = hit.point.clone();
-                folha.worldToLocal(localPoint);
-
+                const hit = intersects[0]; //guarda o primeiro ponto de contacto com a folha
+                const localPoint = hit.point.clone(); //copia a posição 3d do toque
+                folha.worldToLocal(localPoint); // converte a posição global para local, relativa à folha
+                // Calcula a rotação desejada com base na posição local do ponto de toque (efeito de inclinação -> 0.7)
                 targetRotation.y = localPoint.x * 0.7;
                 targetRotation.x = -localPoint.y * 0.7;
             } else {
+                // Se o rato não estiver a tocar na folha, volta posição inicial que é 0
                 targetRotation.x = 0;
                 targetRotation.y = 0;
             }
-
+            // Desativa o aviso para não repetir o cálculo até o rato se mover outra vez
             mouseNeedsRaycast = false;
         }
 
-        // Suavizar rotação folha
+        // Suavização da rotação da folha 3d
+        // Faz a transição gradual entre a rotação atual e a rotação desejada -> 0.05 
         currentRotation.x = THREE.MathUtils.lerp(currentRotation.x, targetRotation.x, 0.05);
         currentRotation.y = THREE.MathUtils.lerp(currentRotation.y, targetRotation.y, 0.05);
-
+        // Aplica os ângulos mais suaves à folha 3D
         folhaGroup.rotation.x = currentRotation.x;
         folhaGroup.rotation.y = currentRotation.y;
     }
-
+    // Redesenha a folha 3d atualizada no ecrã
     renderer.render(scene, camera);
 
 }
 
 animate();
 
-/* ----------------- Responsividade ----------------- */
+/* ----------------- Responsividade do modelo 3d ----------------- */
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();

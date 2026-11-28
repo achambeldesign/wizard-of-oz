@@ -16,6 +16,14 @@
     --story-hud-gap: 8px;
     --cor-texto-creditos: #E4C5B4;
     --cor-sombra-creditos: #1d0d07cc;
+    --popup-layer-blur: 8px;                   /* blur da layer escura (0 = sem blur) */
+    --ajuda-size: 64px;                        /* tamanho do botão "?" */
+    /* Medidas da bússola (usadas em .bussula e .letra-direcional, e para alinhar o "?" com ela) */
+    --bussula-size: clamp(86px, 10vw, 106px);
+    --bussula-letra: clamp(10px, 1.2vw, 13px);
+    /* Distância do ecrã ao lado esquerdo VISÍVEL da bússola (a letra W): margem do HUD + metade da bússola
+       - 20px (onde a letra W acaba) - largura da letra. O "?" usa esta distância à esquerda e em baixo. */
+    --ajuda-offset: calc(var(--story-hud-inset) + var(--bussula-size) / 2 - 20px - var(--bussula-letra) * 0.95);
 }
 
 /*------------------ Tipografia------------------*/
@@ -104,6 +112,90 @@ body.fade-out {
         font-size: clamp(1rem, 4vw, 1.25rem);
     }
 }
+/* ------------------ Tablet na vertical: pedir para rodar para horizontal ------------------
+   O site só funciona em landscape nos tablets. Este ecrã cobre tudo (loading, sapatos, vídeos...) e a página por
+   trás fica "inert" (js/orientation-guard.js), por isso nada se consegue tocar nem focar. O fundo é o mesmo castanho
+   translúcido + blur do pop-up das instruções: a página por trás vê-se desfocada.
+   A media query tem de ser igual à QUERY do js/orientation-guard.js. Telemóveis (<768px) usam o #versao-mobile. */
+#rotate-device {
+    display: none;
+}
+
+@media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) and (orientation: portrait) {
+    #rotate-device {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;                       /* acima de tudo (pop-up 9999, "?" 10000, loading 1000...) */
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 24px;
+        box-sizing: border-box;
+        text-align: center;
+        color: var(--cor-texto-creditos);
+        /* Igual à layer escura do pop-up (.popup-overlay): o mesmo castanho e o mesmo blur.
+           O prefixo -webkit- é necessário no Safari / iPadOS. */
+        background: var(--cor-sombra-creditos);
+        -webkit-backdrop-filter: blur(var(--popup-layer-blur));
+        backdrop-filter: blur(var(--popup-layer-blur));
+        overscroll-behavior: none;
+        touch-action: none;
+    }
+
+    #rotate-device h1 {
+        margin: 0;
+        padding: clamp(1rem, 4vw, 2rem) clamp(1.5rem, 6vw, 3rem);
+        max-width: 18ch;
+        font-family: "Wizard", serif;
+        font-size: clamp(2rem, 7vw, 3.6rem);
+        line-height: 1.1;
+        text-shadow: 4px 6px 3px var(--cor-sombra-creditos);
+    }
+
+    #rotate-device p {
+        margin: 0;
+        font-family: "Texto", serif;
+        font-size: clamp(1.05rem, 2.6vw, 1.4rem);
+        letter-spacing: 0.04em;
+    }
+}
+
+/* Ícone: o tablet roda da vertical para a horizontal (mesmo traço arredondado dos botões play/pause) */
+.rotate-device__icon {
+    width: clamp(96px, 18vw, 150px);
+    height: auto;
+    margin-bottom: 0.5rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 11.5833;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(3px 4px 2px var(--cor-sombra-creditos));
+}
+
+.rotate-device__tablet {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: rotate-device-hint 3.6s ease-in-out infinite;
+}
+
+/* repouso na vertical -> roda para a horizontal -> repouso -> volta */
+@keyframes rotate-device-hint {
+    0%, 18%   { transform: rotate(0deg); }
+    46%, 72%  { transform: rotate(-90deg); }
+    100%      { transform: rotate(0deg); }
+}
+
+/* Sem animação para quem pediu menos movimento: o tablet fica já na horizontal (o estado a que se quer chegar) */
+@media (prefers-reduced-motion: reduce) {
+    .rotate-device__tablet {
+        animation: none;
+        transform: rotate(-90deg);
+    }
+}
+
 /*------------------ Nuvens de Fundo ------------------*/
 .nuvens {
     position: fixed;
@@ -112,6 +204,26 @@ body.fade-out {
 }
 body > .nuvens {
     z-index: 0;
+}
+
+/* story.html: as nuvens só existem no mobile (onde a história está escondida e só se vê o aviso).
+   Fora do mobile ficam desligadas: no desktop/tablet não pode haver WebGL a correr por trás dos vídeos.
+   A media query é a mesma do aviso mobile (acima) e do js/clouds.js. */
+.nuvens[data-mobile-only] {
+    display: none;
+}
+
+@media (max-width: 767px), (max-height: 500px) and (pointer: coarse) {
+    .nuvens[data-mobile-only] {
+        display: block;
+    }
+}
+
+/* Tablet na vertical: o story.html também carrega aqui as nuvens (ver o script do <head>), por isso têm de aparecer */
+@media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) and (orientation: portrait) {
+    .nuvens[data-mobile-only] {
+        display: block;
+    }
 }
 @media (any-pointer: coarse) {
     .nuvens canvas {
@@ -649,7 +761,7 @@ body > .nuvens {
 /* ------------------ Responsividade credits.html ------------------ */
 @media (max-width: 1024px) {
   .container-creditos {
-        padding: 5rem 5.5rem; /* Adicionado padding à direita para proteger o ícone */
+        padding: 5rem 5.8rem; /* Adicionado padding à direita para proteger o ícone */
     }
     .container-creditos h1 { 
         font-size: 4.5rem; 
@@ -788,7 +900,9 @@ body > .nuvens {
     left: 0;
     width: 100vw;
     height: 100vh;
-    background:var(--gradienteBackground); 
+    background: var(--cor-sombra-creditos);
+    -webkit-backdrop-filter: blur(var(--popup-layer-blur));
+    backdrop-filter: blur(var(--popup-layer-blur));
     z-index: 9999;
     display: flex;
     justify-content: center;
@@ -798,13 +912,6 @@ body > .nuvens {
 
 .popup-overlay.fechando {
     opacity: 0;
-    pointer-events: none;
-}
-
-/* Nuvens animadas atrás do modelo 3D das instruções */
-.popup-overlay .nuvens {
-    position: absolute;
-    z-index: 0;
     pointer-events: none;
 }
 
@@ -820,35 +927,28 @@ body > .nuvens {
 }
 
 
-/* Cruz popup */
-.popup-close {
-    position: absolute;
-    top: var(--story-hud-inset);
-    right: var(--story-hud-inset);
-    z-index: 2;
+/* ------------------ Botão "?" (mostra a folha 3D outra vez) ------------------ */
+.popup-ajuda {
+    position: fixed;
+    left: var(--ajuda-offset);           /* alinhado com o lado esquerdo da bússola */
+    bottom: var(--ajuda-offset);
+    z-index: 10000;                      /* acima da layer escura (9999): continua visível e a saltar */
     display: grid;
     place-items: center;
-    width: 80px;
-    height: 80px;
-    background: transparent;
-    border: none;
-    border-radius: 0;
+    width: var(--ajuda-size);
+    height: var(--ajuda-size);
     padding: 0;
-    color: var(--icones-light-version);
-    opacity: 0;
-    visibility: hidden;
+    border: 0;
+    border-radius: 50%;
+    background: var(--story-icon-circle-color);
+    color: var(--story-icon-color);
     cursor: pointer;
-    transition: opacity 0.6s ease, transform 0.2s ease;
-    transition: transform 0.3s ease;
+    transform-origin: 50% 100%;          /* o "esmagar" do salto acontece a partir do chão */
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.5s ease, color 0.5s ease, transform 0.2s ease;
 }
 
-.popup-close.visivel {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-
-.popup-close svg {
+.popup-ajuda svg {
     display: block;
     width: 100%;
     height: 100%;
@@ -860,14 +960,63 @@ body > .nuvens {
     stroke-linejoin: round;
 }
 
+.popup-ajuda svg circle {
+    fill: currentColor;
+    stroke: none;
+}
+
+.popup-ajuda:hover {
+    transform: scale(1.06);
+}
+
+.popup-ajuda:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+}
+
+/* Folha no ecrã: "?" claro e sem círculo, para ler bem por cima da layer escura.
+   Continua clicável (cursor pointer + hover do botão normal): é ele que fecha o pop-up. */
+.popup-ajuda[data-folha="aberta"] {
+    background: transparent;
+    color: var(--icones-light-version);
+}
+
+/* Salta enquanto a folha está no ecrã (a classe é posta/tirada pelo howtoexplore.js).
+   Começa e acaba em repouso, para parar sem "sacão" no fim de um salto. */
+.popup-ajuda.a-saltar {
+    animation: ajuda-saltar 1.8s infinite;
+}
+
+@keyframes ajuda-saltar {
+    0%   { translate: 0 0;     scale: 1 1;        animation-timing-function: ease-out; }
+    12%  { translate: 0 0;     scale: 1.08 0.9;   animation-timing-function: ease-out; }  /* agacha */
+    35%  { translate: 0 -22px; scale: 0.96 1.06;  animation-timing-function: ease-in; }   /* salta */
+    58%  { translate: 0 0;     scale: 1.1 0.88;   animation-timing-function: ease-out; }  /* aterra */
+    72%  { translate: 0 -7px;  scale: 1 1;        animation-timing-function: ease-in; }   /* pequeno ressalto */
+    84%  { translate: 0 0;     scale: 1.03 0.97;  animation-timing-function: ease-out; }
+    100% { translate: 0 0;     scale: 1 1; }
+}
+
+/* Vídeo-textura da folha 3D: tem de existir na página, mas ninguém o vê */
+.regras-video {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Sem animação para quem pediu menos movimento no sistema */
+@media (prefers-reduced-motion: reduce) {
+    .popup-ajuda.a-saltar { animation: none; }
+}
+
 .botao-play-pause path {
     transform: scale(0.6);
     transform-box: view-box;
     transform-origin: center;
-}
-
-.popup-close:hover {
-    transform: scale(1.05);
 }
 
 /* ------------------ Barras ------------------ */
@@ -919,32 +1068,39 @@ body > .nuvens {
     justify-self: end;
 }
 
-/* ------------------ Controlos N, S, E, W (tablet) ------------------ */
+/* ------------------ Controlos da história (tablet): ícone + descrição ------------------ */
+/* Voltar (N) · Seguinte (S) · Livro (W) · Filme (E) · Default (D)
+   Só aparecem no tablet. Funcionam sempre que o pop-up de instruções está fechado, com a história a tocar OU em pausa.
+   A media query do tablet (no fim deste bloco) tem de ser igual à de isTabletMode() no yellowbrickroad.js
+   (que lê o display destes controlos) e ao js/orientation-guard.js (TABLET_QUERY).
+
+   CORES: o ícone e a descrição usam SEMPRE a mesma cor (--story-key-fg). Os ícones (img/*.svg) são pretos, por isso
+   não se pintam com "color": desenham-se com mask-image (o SVG serve só de forma) sobre um fundo "currentColor".
+   Assim, descrição branca = ícone branco, descrição escura = ícone escuro, em todos os estados. */
 :root {
     /* Medidas */
-    --story-key-size: 44px;          /* tecla em repouso (todas iguais no modo default) */
-    --story-key-size-on: 56px;       /* tecla selecionada (W/E) ou acionada (N/S) */
-    --story-key-gap: 16px;           /* margem entre teclas */
-    --story-key-radius: 8px;         /* cantos das teclas (0 = quadrado perfeito) */
-    --story-keys-pad-y: 14px;        /* padding top/bottom do container */
-    --story-keys-pad-x: 26px;        /* padding left/right do container (deixa espaço para os cantos redondos) */
-    --story-keys-radius: 999px;      /* cantos do container: 50% da altura (pílula) */
+    --story-key-width: 76px;         /* largura de cada botão */
+    --story-key-height: 68px;        /* altura de cada botão (ícone + descrição) */
+    --story-key-icon: 28px;          /* tamanho do ícone */
+    --story-key-label: 0.75rem;      /* tamanho da descrição por baixo do ícone */
+    --story-key-gap: clamp(0.5rem, 1.6vw, 1.25rem);   /* margem entre botões */
+    --story-key-radius: 14px;        /* cantos dos botões */
+    --story-keys-pad-y: 10px;        /* padding top/bottom do container */
+    --story-keys-pad-x: clamp(2rem, 4vw, 3.1rem);    /* padding left/right do container */
+    --story-keys-radius: 999px;      /* container em pílula */
+    --story-key-scale-selected: 1.2; /* quanto cresce o botão selecionado / acabado de premir */
 
     /* Cores - versão light (default e filme) */
     --story-keys-bg: rgba(245, 236, 231, 0.4);   /* container: #F5ECE7 a 40% */
-    --story-key-bg: rgba(29, 13, 7, 0.4);        /* tecla: #1D0D07 a 40% */
-    --story-key-fg: #F5ECE7;
-    --story-key-bg-on: #F5ECE7;                  /* tecla acionada */
-    --story-key-fg-on: #1D0D07;
+    --story-key-bg: rgba(29, 13, 7, 0.4);        /* botão: #1D0D07 a 40% */
+    --story-key-fg: #F5ECE7;                     /* descrição E ícone */
 }
 
 /* Cores - versão dark (livro) */
 :root[data-story-mode="book"] {
     --story-keys-bg: rgba(29, 13, 7, 0.4);       /* container: #1D0D07 a 40% */
-    --story-key-bg: rgba(245, 236, 231, 0.8);    /* tecla: #F5ECE7 a 80% */
-    --story-key-fg: #1D0D07;
-    --story-key-bg-on: #1D0D07;
-    --story-key-fg-on: #F5ECE7;
+    --story-key-bg: rgba(245, 236, 231, 0.8);    /* botão: #F5ECE7 a 80% */
+    --story-key-fg: #1D0D07;                     /* descrição E ícone */
 }
 
 .story-direction-controls {
@@ -955,11 +1111,11 @@ body > .nuvens {
     display: none;
     align-items: center;
     gap: var(--story-key-gap);
-    /* altura fixa para o container não "saltar" quando uma tecla cresce */
-    min-height: calc(var(--story-key-size-on) + var(--story-keys-pad-y) * 2);
+    min-height: calc(var(--story-key-height) + var(--story-keys-pad-y) * 2);
     padding: var(--story-keys-pad-y) var(--story-keys-pad-x);
     border-radius: var(--story-keys-radius);
     background: var(--story-keys-bg);
+    overflow: visible;                           /* o botão selecionado cresce sem ser cortado */
     transform: translateX(-50%);
     pointer-events: auto;
     transition: background-color 180ms ease;
@@ -967,60 +1123,100 @@ body > .nuvens {
 
 .story-direction-button {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: var(--story-key-size);
-    height: var(--story-key-size);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: var(--story-key-width);
+    height: var(--story-key-height);
     padding: 0;
     border: 0;
     border-radius: var(--story-key-radius);
     background: var(--story-key-bg);
     color: var(--story-key-fg);
     font-family: 'League Spartan', sans-serif;
-    font-size: 1.2rem;
-    font-weight: 300; /* Spartan Light */
-    line-height: 1;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition: width 180ms ease, height 180ms ease, font-size 180ms ease, background-color 180ms ease, color 180ms ease, transform 180ms ease;
+    transform-origin: center;
+    transition: background-color 180ms ease, color 180ms ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Área de toque maior do que a tecla visível (≈52px com a tecla em repouso) */
+/* Área de toque maior do que o botão visível */
 .story-direction-button::after {
     content: "";
     position: absolute;
     inset: -4px;
 }
 
-/* W/E selecionada ou N/S acabada de ser premida: tecla maior */
+/* Ícone: o SVG é só a forma (máscara); a cor é a cor do texto do botão */
+.story-key-icon {
+    display: block;
+    flex: none;
+    width: var(--story-key-icon);
+    height: var(--story-key-icon);
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    pointer-events: none;
+}
+
+/* Que ícone cada botão usa (o caminho é relativo a este ficheiro, tal como as texturas das barras) */
+.story-direction-button[data-story-key="w"] .story-key-icon {
+    -webkit-mask-image: url("../img/book.svg");
+    mask-image: url("../img/book.svg");
+}
+.story-direction-button[data-story-key="d"] .story-key-icon {
+    -webkit-mask-image: url("../img/default.svg");
+    mask-image: url("../img/default.svg");
+}
+.story-direction-button[data-story-key="e"] .story-key-icon {
+    -webkit-mask-image: url("../img/movie.svg");
+    mask-image: url("../img/movie.svg");
+}
+.story-direction-button[data-story-key="s"] .story-key-icon {
+    -webkit-mask-image: url("../img/next.svg");
+    mask-image: url("../img/next.svg");
+}
+.story-direction-button[data-story-key="n"] .story-key-icon {
+    -webkit-mask-image: url("../img/previous.svg");
+    mask-image: url("../img/previous.svg");
+}
+
+/* Descrição por baixo do ícone */
+.story-key-label {
+    font-size: var(--story-key-label);
+    font-weight: 300;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* Modo selecionado (Livro / Filme / Default) ou botão acabado de premir (Voltar / Seguinte):
+   só cresce e a descrição fica mais grossa. As cores NÃO mudam (ícone e texto continuam iguais). */
 .story-direction-button.is-selected,
 .story-direction-button.is-temporarily-active {
-    width: var(--story-key-size-on);
-    height: var(--story-key-size-on);
-    font-size: 1.45rem;
+    transform: scale(var(--story-key-scale-selected));
+}
+
+.story-direction-button.is-selected .story-key-label,
+.story-direction-button.is-temporarily-active .story-key-label {
     font-weight: 600; /* Spartan SemiBold, igual à letra ativa da bússola */
 }
 
-/* Default alcançado a partir de W/E: traço por baixo da letra, como na bússola */
-.story-direction-button.is-default-source {
-    text-decoration: underline;
-    text-decoration-thickness: 1.5px;
-    text-underline-offset: 6px;
-}
-
-/* Feedback de cor ao premir (inverte a tecla) */
-.story-direction-button.is-temporarily-active {
-    background: var(--story-key-bg-on);
-    color: var(--story-key-fg-on);
-}
-
+/* Feedback do toque */
 .story-direction-button:active {
-    transform: scale(1.06);
+    transform: scale(0.94);
 }
 
 .story-direction-button:focus-visible {
-    outline: 2px solid var(--story-key-fg-on);
+    outline: 2px solid var(--story-key-fg);
     outline-offset: 3px;
 }
 
@@ -1031,9 +1227,25 @@ body > .nuvens {
     }
 }
 
+/* TABLET (mesma media query do HTML) */
 @media (min-width: 768px) and (max-width: 1366px) and (pointer: coarse) {
     .story-direction-controls {
         display: flex;
+    }
+
+    /* Sem folha 3D, sem layer escura, sem "?" e sem o vídeo da folha: o pop-up de instruções é SÓ para computador.
+       O story.html também os remove do DOM, mas só depois de o JS correr; esta regra esconde-os já no 1.º frame
+       (sem ela, a layer escura e o "?" piscavam no ecrã até o JS acabar). */
+    .popup-overlay,
+    .popup-ajuda,
+    .regras-video {
+        display: none !important;
+    }
+
+    /* Enquanto uma cena carrega (loading a rodar) o play/pause não aparece por cima do loading */
+    .is-story-loading .botao-play-pause {
+        opacity: 0;
+        pointer-events: none;
     }
 }
 
@@ -1098,7 +1310,7 @@ body > .nuvens {
 
 .bussula {
     position: relative;
-    width: clamp(86px, 10vw, 106px);
+    width: var(--bussula-size);
     aspect-ratio: 1;
 }
 
@@ -1126,7 +1338,7 @@ body > .nuvens {
     display: inline-block;
     color: currentColor;
     font-family: 'League Spartan', sans-serif;
-    font-size: clamp(10px, 1.2vw, 13px);
+    font-size: var(--bussula-letra);
     font-weight: 300;
     opacity: 0.4;
     -webkit-text-stroke-width: 0;
@@ -1233,39 +1445,42 @@ body > .nuvens {
     height: 3px;
 }
 
+/* Letras ativas: W em livro, E em filme, W e E em default, e a tecla acabada de premir */
+.estado-atual[data-mode="book"] [data-compass-key="w"],
+.estado-atual[data-mode="movie"] [data-compass-key="e"],
+.estado-atual[data-mode="default"] [data-compass-key="w"],
+.estado-atual[data-mode="default"] [data-compass-key="e"],
+.letra-direcional.is-temporarily-active {
+    font-weight: 600;
+    opacity: 1;
+}
+
+/* Linhas ativas: sem transparência */
 .estado-atual[data-mode="book"] .direcao-oeste .linha,
-.estado-atual[data-default-source="w"] .direcao-oeste .linha,
 .estado-atual[data-mode="movie"] .direcao-este .linha,
-.estado-atual[data-default-source="e"] .direcao-este .linha {
+.estado-atual[data-mode="default"] .direcao-oeste .linha,
+.estado-atual[data-mode="default"] .direcao-este .linha,
+.direcao.is-temporarily-active .linha {
+    opacity: 1;
+}
+
+/* Linhas ativas horizontais (W/E): mais grossas */
+.estado-atual[data-mode="book"] .direcao-oeste .linha,
+.estado-atual[data-mode="movie"] .direcao-este .linha,
+.estado-atual[data-mode="default"] .direcao-oeste .linha,
+.estado-atual[data-mode="default"] .direcao-este .linha,
+.direcao-oeste.is-temporarily-active .linha,
+.direcao-este.is-temporarily-active .linha {
+    top: -1.5px;
     height: 3px;
 }
 
-.estado-atual[data-mode="book"] .direcao-oeste .linha,
-.estado-atual[data-default-source="w"] .direcao-oeste .linha {
-    top: -1.5px;
-}
-
-.estado-atual[data-mode="movie"] .direcao-este .linha,
-.estado-atual[data-default-source="e"] .direcao-este .linha {
-    top: -1.5px;
-}
-
+/* N/S acabadas de premir */
 .direcao-norte.is-temporarily-active .linha,
 .direcao-sul.is-temporarily-active .linha {
     left: -1.5px;
+    width: 3px;
 }
-
-.estado-atual[data-default-source="w"] [data-compass-key="w"]::after,
-.estado-atual[data-default-source="e"] [data-compass-key="e"]::after {
-    position: absolute;
-    right: 0;
-    bottom: -3px;
-    left: 0;
-    height: 1px;
-    background: currentColor;
-    content: "";
-}
-
 /*---------------------- Botões Play, Pause e Try Again ----------------------*/
 /* Cores dos botões */
 :root {
@@ -1325,3 +1540,41 @@ body > .nuvens {
     pointer-events: none;
 }
 
+
+/* Loading ecra historia*/
+#story-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;              /* acima dos vídeos; ajusta se ficar tapado */
+    display: grid;
+    place-items: center;        /* centro horizontal e vertical */
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms ease, visibility 0s linear 200ms;
+}
+
+#story-loader.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 200ms ease;
+}
+
+.story-loader__ring {
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    border: 4px solid rgba(255, 255, 255, 0.25);
+    border-top-color: var(--barra-cor-amarela);
+    border-radius: 50%;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5));
+    animation: story-loader-spin 0.8s linear infinite;
+}
+
+@keyframes story-loader-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .story-loader__ring { animation-duration: 2s; }
+}

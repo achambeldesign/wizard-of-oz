@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>The Wizard of Oz</title>
-    <!-- Favicon dark e light mode -->
-    <link rel="icon" href="img/light_default.PNG" type="image/x-icon">
-    <link rel="icon" href="img/dark.PNG" type="image/x-icon" media="(prefers-color-scheme: dark)"> 
-    <!-- Importmap -->
+    <!-- favicon dark e light mode (são diferentes imagens)-->
+    <link rel="icon" href="img/light_default.PNG" type="image">
+    <link rel="icon" href="img/dark.PNG" type="image" media="(prefers-color-scheme: dark)"> 
+    <!-- importmap (deixa o código mais limpo - cenas 3D)-->
     <script type="importmap">
         {
             "imports": {
@@ -15,22 +15,42 @@
             }
         }
     </script>
-    <!--Css-->
-    <link rel="stylesheet" href="css/style.css" />
-    <!--Js-->
+    <!-- three.js pedido já, em paralelo (as duas versões das nuvens usam-no; se mudares a versão no importmap, muda aqui também) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js" />
+    <!--css-->
+     <link rel="stylesheet" href="css/style.css" />
+    <!--js-->
     <script type="module">
+        const guard = window.orientationGuard;
+        const noticeQuery = window.matchMedia(guard
+            ? guard.noticeQuery
+            : '(max-width: 767px), (max-height: 500px) and (pointer: coarse), ' +
+              '(min-width: 768px) and (max-width: 1366px) and (pointer: coarse) and (orientation: portrait)');
+
+        const cloudsModule = noticeQuery.matches ? './js/clouds.js' : './js/clouds_credits.js';
+
         const loadCloudScene = () => {
-            import('./js/clouds_credits.js').catch((error) => {
+            import(cloudsModule).catch((error) => {// (lazy loading)
                 console.error('Error:', error);
             });
         };
+        // verifica se o navegador suporta a API de otimização de tempo inativo (requestIdleCallback)
         if ('requestIdleCallback' in window) {
+            // executa a função quando o processador estiver livre-> limite máximo de 1.5seg
             window.requestIdleCallback(loadCloudScene, { timeout: 1500 });
         } else {
+            // fallback -> navegadores incompatíveis
             window.setTimeout(loadCloudScene, 0);
         }
+
+        noticeQuery.addEventListener('change', () => window.location.reload());
     </script>
     <script defer src="js/dorothy_shoes.js"></script>
+    <!-- Deteta ligação lenta (ex.: Slow 4G) -> o preloader e os sapatos carregam menos e por ordem. Tem de vir ANTES de quem a usa -->
+    <script src="js/connection-profile.js"></script>
+    <!-- Tablet: só funciona na horizontal (aviso para rodar o dispositivo) -->
+    <script src="js/tablet-rodar.js"></script>
 </head>
 
 <body>
@@ -38,6 +58,18 @@
 <div id="versao-mobile" lang="en" role="alert">
             <h1>Toto, I’ve a feeling we’re not on the right device anymore.</h1>
             <p>Please try on a computer or tablet.</p>
+</div>
+
+<!------------------ Aviso: tablet na vertical -> rodar para horizontal (só aparece em tablets; ver css + js/orientation-guard.js) ------------------>
+<div id="rotate-device" lang="en" role="alert">
+    <svg class="rotate-device__icon" viewBox="0 0 278 278" aria-hidden="true" focusable="false">
+        <g class="rotate-device__tablet">
+            <rect x="84" y="49" width="110" height="180" rx="16" />
+            <path d="M122 199h34" />
+        </g>
+    </svg>
+    <h1>Toto, I’ve a feeling we’re facing the wrong way.</h1>
+    <p>Please rotate your device to landscape mode.</p>
 </div>
 
 <!-------------------------------- CRÉDITOS -------------------------------->  
@@ -133,12 +165,12 @@
 </div>
 
 <!------------------Sapatos Dorothy------------------>
-  <video id="sapatosRuby" muted playsinline preload="auto">
+  <video id="sapatosRuby" muted playsinline preload="metadata">
         <source src="video/Shoes/shoes.mov" type='video/mp4; codecs="hvc1"'>
         <source src="video/Shoes/shoes.webm" type="video/webm">
   </video>
 
-<!------------------Nuvens------------------>  
-<div class="nuvens"></div>
+<!------------------Nuvens ------------------>  
+<div class="nuvens" data-show-house="false"></div>
 </body>
 </html>
